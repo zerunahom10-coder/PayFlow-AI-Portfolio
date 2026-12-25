@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PayFlow AI — Payments &amp; risk operations</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<section id="authScreen" class="auth-screen">
+  <div class="auth-intro">
+    <div class="auth-brand"><span class="logo">↔</span> PayFlow <span class="ai-brand">AI</span></div>
+    <h1>Intelligent payment operations</h1>
+    <p>Run a private simulated payments workspace, review AI risk decisions, and reconcile every transfer.</p>
+    <div class="auth-benefits">
+      <div><strong>Private workspace</strong><span>Your fictional balances, payments and risk history stay separate.</span></div>
+      <div><strong>Independent review</strong><span>Invite a reviewer to assess flagged transfers.</span></div>
+      <div><strong>Explainable machine learning</strong><span>See the factors behind each model prediction.</span></div>
+    </div>
+    <small>Portfolio sandbox. No real bank transfers or financial data.</small>
+  </div>
+  <div class="auth-content">
+    <div class="auth-card">
+      <div class="auth-switch"><button id="loginMode" class="active">Sign in</button><button id="registerMode">Create account</button></div>
+      <h2 id="authTitle">Welcome back</h2>
+      <p id="authSubtitle" class="sub">Sign in to your workspace.</p>
+      <form id="authForm" class="form">
+        <label>Username<input id="username" autocomplete="username" required minlength="3" maxlength="32" pattern="[A-Za-z0-9_.\-]+" placeholder="Your username"></label>
+        <label>Password<input id="password" type="password" autocomplete="current-password" required maxlength="128" placeholder="Your password"></label>
+        <label id="inviteField" hidden>Reviewer invitation (optional)<input id="inviteInput" autocomplete="off" maxlength="128" placeholder="Leave blank for a new workspace"></label>
+        <button type="submit" id="authSubmit">Sign in</button>
+        <p id="authNotice" class="notice" role="status"></p>
+      </form>
+      <p class="hint">Use a new username and a unique password. Do not enter bank credentials.</p>
+    </div>
+  </div>
+</section>
+<div class="shell" id="dashboardShell" hidden>
+  <aside>
+    <div class="brand"><span class="logo">↔</span>PayFlow <span class="ai-brand">AI</span></div>
+    <nav class="nav">
+      <a href="#overview">Overview</a><a href="#risk">AI risk engine</a><a href="#reviews">Review queue</a><a href="#payments">Transfers</a>
+      <a href="#decisions">Risk decisions</a><a href="#events">Event queue</a><a href="#ledger">Ledger</a><a href="#workspace" class="owner-only">Workspace</a>
+    </nav>
+    <div class="sidefoot">Local sandbox<br>Simulated USD accounts</div>
+  </aside>
+  <main class="page" id="overview">
+    <header class="header">
+      <div><h1>Payments &amp; risk operations</h1><p class="sub">Monitor payments, machine-learning risk decisions and ledger integrity.</p></div>
+      <div class="session-box"><span class="status" id="connection">Connecting…</span><div class="toolbar"><span id="userBadge" class="user-badge"></span><button id="refresh" class="secondary">Refresh</button><button id="logout" class="secondary">Sign out</button></div></div>
+    </header>
+    <div id="globalNotice" class="notice global-notice" role="status"></div><section class="stats" id="stats" aria-label="Payment metrics"></section>
+    <section class="panel account-panel">
+      <h2>Account balances</h2><div class="accounts" id="accounts"></div>
+      <p class="hint">Fictional accounts. All amounts are stored as integer cents.</p>
+    </section>
+    <div class="risk-grid" id="risk">
+      <section class="panel owner-only" id="transferPanel">
+        <h2>New transfer</h2>
+        <form id="form" class="form">
+          <label>Send from<select id="source" required></select></label>
+          <label>Send to<select id="destination" required></select></label>
+          <label>Amount (USD)<input id="amount" type="number" min=".01" max="1000000" step=".01" required value="25.00"></label>
+          <label>Idempotency key<input id="idem" required maxlength="128"></label>
+          <div class="actions"><button type="button" id="preview" class="secondary">Analyze risk</button><button type="submit">Transfer funds</button><button type="button" class="secondary" id="newkey">New key</button></div>
+          <div id="notice" class="notice" role="status"></div>
+        </form>
+        <div class="scenario-area">
+          <h3>Try a scenario</h3>
+          <div class="actions"><button class="scenario" data-source="A100" data-destination="A200" data-amount="25">Routine • $25</button><button class="scenario" data-source="A100" data-destination="A300" data-amount="1800">Large • $1,800</button><button class="scenario" data-source="A400" data-destination="A300" data-amount="12000">Extreme • $12,000</button></div>
+          <p class="hint">Fills the form only. Scores depend on current balances and transfer history.</p>
+        </div>
+      </section>
+      <section class="panel risk-panel">
+        <div class="panel-heading"><h2>AI payment risk</h2><span class="model-label" id="modelVersion">Loading model…</span></div>
+        <div id="riskResult" aria-live="polite" class="risk-result"><p class="empty">Select a transfer and click Analyze risk. No money moves during a preview.</p></div>
+        <div class="policy" aria-label="Risk policy"><span class="good">Below 45 • Approve</span><span class="warn">45–79.99 • Review</span><span class="bad">80+ • Block</span></div>
+        <p class="hint">The server re-evaluates at submission. Review-required requests reserve no funds and wait for an independent invited reviewer. Blocked requests cannot be released.</p>
+      </section>
+    </div>
+    <section class="panel" id="reviews">
+      <div class="panel-heading"><div><h2>Review queue</h2><p class="hint model-note">Only invited reviewers can approve or reject flagged payments. Funds and model risk are checked again on approval.</p></div><span class="model-label" id="reviewCount">0 pending</span></div>
+      <div id="reviewsTable" class="tablewrap"></div>
+    </section>
+    <section class="panel owner-only" id="workspace">
+      <div class="panel-heading"><div><h2>Workspace members</h2><p class="hint model-note">Invite someone you trust to review this simulated workspace. They can see your fictional accounts and payment history, not initiate payments.</p></div><button id="inviteReviewer">Create reviewer invitation</button></div>
+      <div id="inviteOutput" class="invite-output" hidden><label>One-time invitation (expires in one hour)<input id="inviteCode" readonly></label><button id="copyInvite" class="secondary">Copy code</button></div>
+      <div id="membersTable" class="tablewrap"></div>
+    </section>
+    <section class="panel model-panel">
+      <div class="panel-heading"><div><h2>Model performance</h2><p class="hint model-note">Held-out synthetic test set · metrics at classification threshold 0.50</p></div><span class="model-label">Logistic regression</span></div>
+      <div id="modelMetrics" class="model-metrics"></div>
+      <p class="hint">Synthetic labels, not real fraud outcomes. Scores are not validated real-world fraud probabilities.</p>
+    </section>
+    <section class="panel" id="decisions"><div class="panel-heading"><h2>AI decision audit</h2><div class="decision-counts" id="decisionCounts"></div></div><div id="riskTable" class="tablewrap"></div></section>
+    <section class="panel" id="payments"><h2>Recent transfers</h2><div class="tablewrap" id="transfers"></div></section>
+    <div class="grid">
+      <section class="panel" id="events"><h2>Event delivery</h2><div class="actions owner-only"><button id="deliver">Process one event</button><button id="fail" class="secondary">Simulate failure</button></div><p class="hint">The background worker delivers completed-payment events. Manual failure controls are available in the local owner demo only.</p><div id="eventsTable" class="tablewrap"></div></section>
+      <section class="panel" id="ledger"><h2>Double-entry ledger</h2><div id="ledgerTable" class="tablewrap"></div></section>
+    </div>
+  </main>
+</div>
+<script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,61 @@
+name: Release public demo
+# Optional: the owner must configure a server and environment secrets first.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: payflow-public-release
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m unittest discover -s tests -v
+      - run: node --check web/app.js
+      - run: docker compose build
+  release:
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - name: Transfer and activate verified revision
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$DEPLOY_HOST" =~ ^[A-Za-z0-9.-]+$ && "$DEPLOY_USER" =~ ^[a-z_][a-z0-9_-]*$ ]]
+          key="$(mktemp)"
+          known="$(mktemp)"
+          archive="$RUNNER_TEMP/payflow-${GITHUB_SHA}.tar.gz"
+          trap 'rm -f "$key" "$known" "$archive"' EXIT
+          chmod 600 "$key" "$known"
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$known"
+          git archive --format=tar.gz "$GITHUB_SHA" -o "$archive"
+          options=(-i "$key" -o "UserKnownHostsFile=$known" -o StrictHostKeyChecking=yes -o BatchMode=yes)
+          scp "${options[@]}" "$archive" "$DEPLOY_USER@$DEPLOY_HOST:payflow-${GITHUB_SHA}.tar.gz"
+          ssh "${options[@]}" "$DEPLOY_USER@$DEPLOY_HOST" "bash -s -- '$GITHUB_SHA'" <<'REMOTE'
+          set -euo pipefail
+          rev="$1"
+          [[ "$rev" =~ ^[0-9a-f]{40}$ ]]
+          release="$HOME/payflow-releases/$rev"
+          config="$HOME/payflow-config/.env"
+          test -f "$config"
+          mkdir -p "$release"
+          tar -xzf "$HOME/payflow-$rev.tar.gz" -C "$release"
+          rm "$HOME/payflow-$rev.tar.gz"
+          docker compose --env-file "$config" -f "$release/compose.public.yaml" up --build -d --wait
+          docker compose --env-file "$config" -f "$release/compose.public.yaml" ps
+          REMOTE

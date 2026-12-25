@@ -1,0 +1,60 @@
+# Independent public-demo project; does not expose the API port directly.
+name: payflow-pro-public
+services:
+  api:
+    build: .
+    command: ["python","-m","uvicorn","app.main:app","--host","0.0.0.0","--port","8000","--proxy-headers","--forwarded-allow-ips","172.29.42.10","--limit-concurrency","40"]
+    environment:
+      PAYFLOW_DATA: /app/data
+      PAYFLOW_PUBLIC_ORIGIN: https://${PAYFLOW_DOMAIN:?Set PAYFLOW_DOMAIN in .env}
+      PAYFLOW_SECURE_COOKIE: "1"
+      ENABLE_DEMO_ACTIONS: "0"
+      PAYFLOW_MAX_WORKSPACES: "200"
+    volumes: [sandbox:/app/data]
+    networks: [private]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  worker:
+    build: .
+    command: ["python","-m","app.worker"]
+    environment:
+      PAYFLOW_DATA: /app/data
+    volumes: [sandbox:/app/data]
+    networks: [private]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+  proxy:
+    image: caddy:2.10-alpine
+    environment:
+      PAYFLOW_DOMAIN: ${PAYFLOW_DOMAIN:?Set PAYFLOW_DOMAIN in .env}
+    ports: ["80:80","443:443","443:443/udp"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      private:
+        ipv4_address: 172.29.42.10
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+networks:
+  private:
+    ipam:
+      config:
+        - subnet: 172.29.42.0/24
+volumes:
+  sandbox:
+  caddy_data:
+  caddy_config:

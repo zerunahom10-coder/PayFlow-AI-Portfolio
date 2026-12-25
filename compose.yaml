@@ -1,0 +1,32 @@
+name: payflow-pro
+services:
+  api:
+    build: .
+    ports: ["127.0.0.1:8002:8000"]
+    environment:
+      PAYFLOW_DATA: /app/data
+      PAYFLOW_SECURE_COOKIE: "0"
+      ENABLE_DEMO_ACTIONS: "1"
+    volumes: [sandbox:/app/data]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  worker:
+    build: .
+    command: ["python","-m","app.worker"]
+    environment:
+      PAYFLOW_DATA: /app/data
+    volumes: [sandbox:/app/data]
+    depends_on:
+      api:
+        condition: service_healthy
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    restart: unless-stopped
+volumes:
+  sandbox:
